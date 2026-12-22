@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>दैनिक प्रतिवेदन</title>
+  <style>
+    body { font-family: sans-serif; max-width: 820px; margin: 24px auto; padding: 0 14px; background: #f4f6f9; color: #111827; }
+    .box { background: #fff; padding: 18px; border-radius: 10px; margin-bottom: 16px; border: 1px solid #e5e7eb; }
+    label { display: block; font-weight: 600; margin-top: 10px; margin-bottom: 4px; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+    button { margin-top: 12px; padding: 10px 16px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font-weight: 600; cursor: pointer; }
+    .del { background: #dc2626; padding: 6px 10px; margin-top: 0; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: 10px; text-align: left; vertical-align: top; }
+    #msg { margin-top: 10px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>दैनिक प्रतिवेदन</h2>
+    <form id="f">
+      <label for="d">मिति</label>
+      <input id="d" placeholder="जस्तै: २०८३/०९/०७" required />
+      <label for="w">कार्यविवरण</label>
+      <textarea id="w" rows="3" placeholder="आजको कार्यविवरण लेख्नुहोस्..." required></textarea>
+      <button type="submit">सुरक्षित गर्नुहोस्</button>
+    </form>
+    <div id="msg"></div>
+  </div>
+
+  <div class="box">
+    <h3>अभिलेख</h3>
+    <table>
+      <thead>
+        <tr><th>मिति</th><th>कार्यविवरण</th></tr>
+      </thead>
+      <tbody id="tb">
+        <tr><td colspan="4">लोड हुँदैछ...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzJmOSGN2rZqpjD-elfRcHZYTyBQoP8T0wW0QrGowLyUYwZcV91RXk3qU5nlRCWU8tO/exec';
+    const tb = document.getElementById('tb');
+    const msg = document.getElementById('msg');
+
+    function setMsg(text) { msg.textContent = text; }
+
+    function esc(s) {
+      const div = document.createElement('div');
+      div.textContent = s == null ? '' : String(s);
+      return div.innerHTML;
+    }
+
+    async function loadData() {
+      if (!SCRIPT_URL || SCRIPT_URL === 'YOUR_SCRIPT_URL_HERE') {
+        tb.innerHTML = '<tr><td colspan="4">SCRIPT_URL राख्नुहोस्।</td></tr>';
+        return;
+      }
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const rows = await res.json();
+        if (!rows.length) {
+          tb.innerHTML = '<tr><td colspan="4">अझै रिपोर्ट छैन।</td></tr>';
+          return;
+        }
+        tb.innerHTML = rows.reverse().map((r, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${esc(r.date)}</td>
+            <td style="white-space:pre-wrap">${esc(r.work)}</td>
+            <td><button class="del" onclick="delRow('${esc(r.id)}')">मेटाउनुहोस्</button></td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tb.innerHTML = '<tr><td colspan="4">लोड गर्न सकिएन।</td></tr>';
+      }
+    }
+
+    document.getElementById('f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const date = document.getElementById('d').value.trim();
+      const work = document.getElementById('w').value.trim();
+      setMsg('सेभ हुँदैछ...');
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'add', id: String(Date.now()), date, work })
+      });
+      document.getElementById('w').value = '';
+      setMsg('सेभ भयो!');
+      loadData();
+    });
+
+    async function delRow(id) {
+      if (!confirm('मेटाउने हो?')) return;
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete', id })
+      });
+      setMsg('मेटियो।');
+      loadData();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
